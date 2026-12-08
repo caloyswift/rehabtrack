@@ -199,7 +199,7 @@ export default function LoginPage() {
 
   return (
     <main className="auth-page">
-      <div className="auth-layout">
+      <div className={`auth-layout auth-layout--${mode}`}>
         <section className="auth-card" aria-labelledby="auth-title">
           <Brand />
           <form onSubmit={handleSubmit}>

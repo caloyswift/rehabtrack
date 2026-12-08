@@ -29,13 +29,13 @@ async function PatientDashboardContent({ searchParams }) {
     if (patient) {
       const [planResult, recordResult, conditionResult, notificationResult] = await Promise.all([
         supabase.from("rehabilitation_plans")
-          .select("id, scheduled_days, scheduled_time, target_repetitions, target_duration, active, exercise:exercises(id, name, description, instructions, image_url, video_url)")
+          .select("id, created_at, scheduled_days, scheduled_time, target_repetitions, target_duration, active, exercise:exercises(id, name, description, instructions, image_url, video_url)")
           .eq("patient_id", patient.id).eq("active", true).order("scheduled_time", { ascending: true }),
         supabase.from("exercise_records")
           .select("id, plan_id, exercise_id, status, repetitions, duration, notes, difficulty, recorded_as, completed_at")
           .eq("patient_id", patient.id).order("completed_at", { ascending: false }).limit(300),
         supabase.from("condition_logs")
-          .select("id, feeling, notes, recorded_as, created_at")
+          .select("id, feeling, pain_score, notes, recorded_as, created_at")
           .eq("patient_id", patient.id).order("created_at", { ascending: false }).limit(30),
         supabase.from("notifications")
           .select("id, type, title, message, read_at, created_at")

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -36,6 +36,17 @@ export function PatientManager({ therapistId, initialPatients }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [copiedId, setCopiedId] = useState("");
+
+  async function copyPatientCode(patient) {
+    try {
+      await navigator.clipboard.writeText(patient.patient_code);
+      setCopiedId(patient.id);
+      window.setTimeout(() => setCopiedId(""), 1800);
+    } catch {
+      setError("Patient code could not be copied. Select and copy it manually.");
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -93,8 +104,8 @@ export function PatientManager({ therapistId, initialPatients }) {
         <FormActions busy={busy} label="Save patient" onCancel={() => setFormOpen(false)} />
       </form>}
       {!patients.length ? <EmptyState>You have no patients yet. Add a patient to get started.</EmptyState> :
-        <div className="card table-card"><div className="table-wrap"><table className="data-table"><thead><tr><th scope="col">Patient</th><th scope="col">Patient code</th><th scope="col">Age</th><th scope="col">Contact</th><th scope="col">Status</th></tr></thead><tbody>
-          {patients.map((patient) => <tr key={patient.id}><td><strong>{patient.full_name}</strong></td><td>{patient.patient_code}</td><td>{patient.age ?? "—"}</td><td>{patient.contact || "—"}</td><td>{patient.status}</td></tr>)}
+        <div className="card table-card patient-table-card"><div className="table-wrap"><table className="data-table patient-data-table"><thead><tr><th scope="col">Patient</th><th scope="col">Patient code</th><th scope="col">Age</th><th scope="col">Contact</th><th scope="col">Status</th></tr></thead><tbody>
+          {patients.map((patient) => <tr key={patient.id}><td><span className="patient-overview-name"><span className="patient-overview-avatar" aria-hidden="true">{patient.full_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span><strong>{patient.full_name}</strong></span></td><td><span className="patient-code-chip"><code>{patient.patient_code}</code><button type="button" aria-label={`Copy patient code for ${patient.full_name}`} onClick={() => copyPatientCode(patient)} title={copiedId === patient.id ? "Copied" : "Copy patient code"}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" /></svg></button></span>{copiedId === patient.id && <span className="patient-code-feedback" role="status">Copied</span>}</td><td>{patient.age ?? "—"}</td><td>{patient.contact || "—"}</td><td><span className={`patient-status-pill patient-status-pill--${patient.status === "active" ? "active" : "inactive"}`}><i aria-hidden="true" />{patient.status === "active" ? "Active" : patient.status}</span></td></tr>)}
         </tbody></table></div></div>}
     </>
   );
@@ -104,10 +115,44 @@ export function ExerciseManager({ therapistId, initialExercises }) {
   const router = useRouter();
   const [exercises, setExercises] = useState(initialExercises);
   const [selectedExercise, setSelectedExercise] = useState(null);
+  const [activeLibraryTab, setActiveLibraryTab] = useState("mine");
+  const [sharedExercises, setSharedExercises] = useState([]);
+  const [editingExercise, setEditingExercise] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  async function saveExerciseChanges(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const changes = {
+      name: String(form.get("name") || "").trim(),
+      description: String(form.get("description") || "").trim(),
+      instructions: String(form.get("instructions") || "").trim(),
+      target_repetitions: Number(form.get("target_repetitions") || 0),
+      target_duration: Number(form.get("target_duration") || 0),
+      image_url: String(form.get("image_url") || "").trim(),
+      video_url: String(form.get("video_url") || "").trim(),
+    };
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error: updateError } = await createClient().from("exercises").update(changes)
+        .eq("id", selectedExercise.id).eq("therapist_id", therapistId)
+        .select("id, name, description, instructions, target_repetitions, target_duration, image_url, video_url, active").single();
+      if (updateError) throw updateError;
+      setExercises((current) => current.map((exercise) => exercise.id === data.id ? data : exercise));
+      setSelectedExercise(data);
+      setEditingExercise(false);
+      setMessage("Your exercise copy was updated.");
+      router.refresh();
+    } catch (requestError) {
+      setError(describeRequestError(requestError, "Your exercise copy could not be updated."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -123,6 +168,8 @@ export function ExerciseManager({ therapistId, initialExercises }) {
       instructions: String(form.get("instructions") || "").trim(),
       target_repetitions: Number(form.get("target_repetitions") || 0),
       target_duration: Number(form.get("target_duration") || 0),
+      image_url: String(form.get("image_url") || "").trim(),
+      video_url: String(form.get("video_url") || "").trim(),
     };
 
     try {
@@ -130,7 +177,7 @@ export function ExerciseManager({ therapistId, initialExercises }) {
       const { data, error: insertError } = await supabase
         .from("exercises")
         .insert(exercise)
-        .select("id, name, description, instructions, target_repetitions, target_duration, active")
+        .select("id, name, description, instructions, target_repetitions, target_duration, image_url, video_url, active")
         .single();
       if (insertError) throw insertError;
       setExercises((current) => [data, ...current]);
@@ -148,10 +195,15 @@ export function ExerciseManager({ therapistId, initialExercises }) {
   return (
     <>
       <div className="section-header therapist-section-heading">
-        <div><h2 id="library-heading">Exercise library</h2><p>Reusable exercises for rehabilitation plans.</p></div>
-        <button className="btn btn--secondary btn--sm" type="button" onClick={() => { setFormOpen((open) => !open); setError(""); setMessage(""); }} disabled={!therapistId}>＋ Create exercise</button>
+        <div><h2 id="library-heading">Exercise library</h2><p>Manage your exercises or browse exercises shared by healthcare workers.</p></div>
+        {activeLibraryTab === "mine" && <button className="btn btn--secondary btn--sm" type="button" onClick={() => { setFormOpen((open) => !open); setError(""); setMessage(""); }} disabled={!therapistId}>＋ Create exercise</button>}
+      </div>
+      <div className="library-tabs" role="tablist" aria-label="Exercise libraries">
+        <button id="my-exercises-tab" type="button" role="tab" aria-selected={activeLibraryTab === "mine"} aria-controls="my-exercises-panel" onClick={() => setActiveLibraryTab("mine")}>My exercises</button>
+        <button id="shared-exercises-tab" type="button" role="tab" aria-selected={activeLibraryTab === "shared"} aria-controls="shared-exercises-panel" onClick={() => setActiveLibraryTab("shared")}>Shared library</button>
       </div>
       <Feedback error={error} message={message} />
+      {activeLibraryTab === "mine" && <div id="my-exercises-panel" role="tabpanel" aria-labelledby="my-exercises-tab">
       {formOpen && <form className="card workspace-form" onSubmit={handleSubmit}>
         <h3>Exercise details</h3>
         <div className="workspace-form-grid">
@@ -160,6 +212,8 @@ export function ExerciseManager({ therapistId, initialExercises }) {
           <div className="form-field workspace-form-grid__full"><label htmlFor="exercise-instructions">Instructions</label><textarea id="exercise-instructions" name="instructions" rows="3" required /></div>
           <div className="form-field"><label htmlFor="exercise-repetitions">Target repetitions</label><input id="exercise-repetitions" name="target_repetitions" type="number" min="0" defaultValue="0" required /></div>
           <div className="form-field"><label htmlFor="exercise-duration">Target duration (minutes)</label><input id="exercise-duration" name="target_duration" type="number" min="0" defaultValue="0" required /></div>
+          <div className="form-field"><label htmlFor="exercise-image-url">Demonstration image URL (optional)</label><input id="exercise-image-url" name="image_url" type="url" /></div>
+          <div className="form-field"><label htmlFor="exercise-video-url">Demonstration video URL (optional)</label><input id="exercise-video-url" name="video_url" type="url" /></div>
         </div>
         <FormActions busy={busy} label="Save exercise" onCancel={() => setFormOpen(false)} />
       </form>}
@@ -167,8 +221,8 @@ export function ExerciseManager({ therapistId, initialExercises }) {
         <div className="card-grid exercise-library-grid">{exercises.map((exercise) => (
           <article className="exercise-library-card" key={exercise.id}>
             <div className="exercise-library-card__heading">
-              <h3>{exercise.name}</h3>
-              <button className="btn btn--ghost btn--sm exercise-library-toggle" type="button" onClick={() => setSelectedExercise(exercise)}>
+              <h3>{exercise.name}{sharedExercises.some((shared) => shared.published_by === therapistId && shared.name === exercise.name && shared.instructions === exercise.instructions && shared.target_repetitions === exercise.target_repetitions && shared.target_duration === exercise.target_duration) && <span className="exercise-shared-badge">Shared</span>}</h3>
+              <button className="btn btn--ghost btn--sm exercise-library-toggle" type="button" onClick={() => { setSelectedExercise(exercise); setEditingExercise(false); setError(""); }}>
                 Show more
               </button>
             </div>
@@ -179,9 +233,21 @@ export function ExerciseManager({ therapistId, initialExercises }) {
           <section className="exercise-modal" role="dialog" aria-modal="true" aria-labelledby="exercise-modal-title">
             <div className="exercise-modal__header">
               <div><span className="exercise-library-detail__label">Exercise details</span><h3 id="exercise-modal-title">{selectedExercise.name}</h3></div>
-              <button className="exercise-modal__close" type="button" aria-label="Close exercise details" onClick={() => setSelectedExercise(null)}>×</button>
+              <button className="exercise-modal__close" type="button" aria-label="Close exercise details" onClick={() => { setSelectedExercise(null); setEditingExercise(false); }}>×</button>
             </div>
-            <div className="exercise-library-card__details">
+            {editingExercise ? <form className="workspace-form" onSubmit={saveExerciseChanges}>
+              <div className="workspace-form-grid">
+                <div className="form-field"><label htmlFor="edit-exercise-name">Exercise name</label><input id="edit-exercise-name" name="name" defaultValue={selectedExercise.name} required /></div>
+                <div className="form-field"><label htmlFor="edit-exercise-description">Description</label><input id="edit-exercise-description" name="description" defaultValue={selectedExercise.description || ""} /></div>
+                <div className="form-field workspace-form-grid__full"><label htmlFor="edit-exercise-instructions">Instructions</label><textarea id="edit-exercise-instructions" name="instructions" rows="3" defaultValue={selectedExercise.instructions} required /></div>
+                <div className="form-field"><label htmlFor="edit-exercise-repetitions">Target repetitions</label><input id="edit-exercise-repetitions" name="target_repetitions" type="number" min="0" defaultValue={selectedExercise.target_repetitions} required /></div>
+                <div className="form-field"><label htmlFor="edit-exercise-duration">Target duration (minutes)</label><input id="edit-exercise-duration" name="target_duration" type="number" min="0" defaultValue={selectedExercise.target_duration} required /></div>
+                <div className="form-field"><label htmlFor="edit-exercise-image">Demonstration image URL</label><input id="edit-exercise-image" name="image_url" type="url" defaultValue={selectedExercise.image_url || ""} /></div>
+                <div className="form-field"><label htmlFor="edit-exercise-video">Demonstration video URL</label><input id="edit-exercise-video" name="video_url" type="url" defaultValue={selectedExercise.video_url || ""} /></div>
+              </div>
+              <FormActions busy={busy} label="Save my copy" onCancel={() => setEditingExercise(false)} />
+              <Feedback error={error} message="" />
+            </form> : <div className="exercise-library-card__details">
               <div className="exercise-library-detail"><span className="exercise-library-detail__label">Description</span><p>{selectedExercise.description || "No description provided."}</p></div>
               <div className="exercise-library-detail"><span className="exercise-library-detail__label">Instructions</span><p>{selectedExercise.instructions || "No instructions provided."}</p></div>
               <div className="exercise-library-targets">
@@ -189,12 +255,84 @@ export function ExerciseManager({ therapistId, initialExercises }) {
                 <div><span className="exercise-library-detail__label">Target duration</span><strong>{selectedExercise.target_duration} min</strong></div>
               </div>
               {selectedExercise.active !== undefined && <span className={`exercise-library-status${selectedExercise.active ? " is-active" : ""}`}>{selectedExercise.active ? "Active" : "Inactive"}</span>}
-            </div>
+              <button className="btn btn--primary btn--sm" type="button" onClick={() => setEditingExercise(true)}>Customize my copy</button>
+            </div>}
           </section>
         </div>
       )}
+      </div>}
+      {activeLibraryTab === "shared" && <div id="shared-exercises-panel" role="tabpanel" aria-labelledby="shared-exercises-tab"><SharedExerciseLibrary therapistId={therapistId} ownExercises={exercises} onCopied={(exercise) => { setExercises((current) => [exercise, ...current]); router.refresh(); }} onSharedChange={setSharedExercises} /></div>}
     </>
   );
+}
+
+function SharedExerciseLibrary({ therapistId, ownExercises, onCopied, onSharedChange }) {
+  const [shared, setShared] = useState([]);
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadLibrary = useCallback(async () => {
+    setError("");
+    const { data, error: queryError } = await createClient().from("shared_exercises")
+      .select("id, published_by, name, description, instructions, target_repetitions, target_duration, image_url, video_url, created_at")
+      .order("created_at", { ascending: false });
+    if (queryError) setError(describeRequestError(queryError, "The shared library could not be loaded. Apply the shared library migration."));
+    else {
+      setShared(data || []);
+      onSharedChange(data || []);
+    }
+  }, [onSharedChange]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadLibrary, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadLibrary]);
+
+  async function publish(exercise) {
+    setBusyId(exercise.id);
+    setError("");
+    setMessage("");
+    const { error: publishError } = await createClient().from("shared_exercises").insert({
+      published_by: therapistId,
+      name: exercise.name,
+      description: exercise.description || "",
+      instructions: exercise.instructions,
+      target_repetitions: exercise.target_repetitions || 0,
+      target_duration: exercise.target_duration || 0,
+      image_url: exercise.image_url || "",
+      video_url: exercise.video_url || "",
+    });
+    if (publishError) setError(describeRequestError(publishError, "This exercise could not be published."));
+    else { setMessage(`${exercise.name} is now available in the shared library.`); await loadLibrary(); }
+    setBusyId("");
+  }
+
+  async function copyExercise(exercise) {
+    setBusyId(exercise.id);
+    setError("");
+    setMessage("");
+    const { data, error: copyError } = await createClient().from("exercises").insert({
+      therapist_id: therapistId,
+      name: exercise.name,
+      description: exercise.description || "",
+      instructions: exercise.instructions,
+      target_repetitions: exercise.target_repetitions || 0,
+      target_duration: exercise.target_duration || 0,
+      image_url: exercise.image_url || "",
+      video_url: exercise.video_url || "",
+    }).select("id, name, description, instructions, target_repetitions, target_duration, image_url, video_url, active").single();
+    if (copyError) setError(describeRequestError(copyError, "This exercise could not be added to your library."));
+    else { onCopied(data); setMessage(`${data.name} was copied to your exercise list. Edit your copy as needed.`); }
+    setBusyId("");
+  }
+
+  return <section className="shared-library section" aria-labelledby="shared-library-heading">
+    <div className="section-header"><div><h2 id="shared-library-heading">Shared exercise library</h2><p>Publish an exercise for other healthcare workers or add a separate copy to your own list.</p></div><button className="btn btn--ghost btn--sm" type="button" onClick={loadLibrary}>Refresh library</button></div>
+    <Feedback error={error} message={message} />
+    {ownExercises.length > 0 && <div className="card shared-publish-list"><h3>Publish one of your exercises</h3><ul>{ownExercises.map((exercise) => <li key={exercise.id}><span>{exercise.name}</span><button type="button" className="btn btn--secondary btn--sm" onClick={() => publish(exercise)} disabled={!therapistId || busyId === exercise.id}>{busyId === exercise.id ? "Publishing…" : "Publish"}</button></li>)}</ul></div>}
+    {!shared.length ? <EmptyState>No shared exercises are available yet. Refresh to check the library.</EmptyState> : <div className="card-grid exercise-library-grid">{shared.map((exercise) => <article className="exercise-library-card shared-exercise-card" key={exercise.id}><h3>{exercise.name}</h3><p>{exercise.description || "Shared exercise"}</p><p>{exercise.target_repetitions} repetitions · {exercise.target_duration} minutes</p><p className="form-hint">{exercise.instructions}</p><button type="button" className="btn btn--primary btn--sm" onClick={() => copyExercise(exercise)} disabled={!therapistId || busyId === exercise.id}>{busyId === exercise.id ? "Adding…" : "Add a customizable copy"}</button></article>)}</div>}
+  </section>;
 }
 
 export function PlanManager({ therapistId, patients, exercises, initialPlans }) {

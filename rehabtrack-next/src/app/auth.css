@@ -36,7 +36,7 @@
 .brand-mark {
   width: 36px; height: 36px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-teal) 100%);
   color: #fff;
   display: flex; align-items: center; justify-content: center;
   font-family: var(--font-display);
@@ -408,4 +408,37 @@
 @media (max-width: 460px) {
   .auth-card { padding: var(--space-4); }
   .auth-visual { min-height: 235px; }
+}
+
+/* Compact login screen: scale the whole panel while keeping every control usable. */
+.auth-layout--login {
+  zoom: 0.8;
+}
+
+@media (min-width: 801px) {
+  .auth-page:has(.auth-layout--login) {
+    height: 100vh;
+    height: 100svh;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 800px) {
+  .auth-page:has(.auth-layout--login) {
+    min-height: 100vh;
+    min-height: 100svh;
+    height: 100svh;
+    padding: 0.4rem;
+    align-items: center;
+    overflow: hidden;
+  }
+  .auth-layout--login { width: min(100%, 420px); }
+  .auth-layout--login .auth-visual { min-height: 120px; max-height: 18svh; }
+  .auth-layout--login .auth-card { padding: 0.85rem 1.1rem; }
+  .auth-layout--login .auth-card .brand { margin-bottom: 0.55rem; }
+  .auth-layout--login .auth-title { margin-bottom: 0.7rem; }
+  .auth-layout--login .form-field { margin-bottom: 0.55rem; }
+  .auth-layout--login .auth-switch { margin-top: 0.55rem; }
+  .auth-layout--login .auth-home-link { margin-top: 0.4rem; }
 }

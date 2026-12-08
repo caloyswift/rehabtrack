@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import DashboardShell from "@/components/dashboard-shell";
 import HealthAssistant from "@/components/health-assistant";
+import RehabilitationCalendar from "@/components/rehabilitation-calendar";
+import RehabilitationExport from "@/components/rehabilitation-export";
+import DashboardStatCard from "@/components/dashboard-stat-card";
 import { createClient } from "@/lib/supabase/client";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -16,6 +19,7 @@ const CONDITIONS = [
 const DIFFICULTIES = ["easy", "moderate", "difficult"];
 const navItems = [
   { id: "dashboard", icon: "⌂", label: "Dashboard" },
+  { id: "calendar", icon: "▦", label: "Calendar" },
   { id: "exercises", icon: "↗", label: "My exercises" },
   { id: "progress", icon: "▥", label: "Progress" },
   { id: "condition", icon: "♡", label: "Condition history" },
@@ -264,15 +268,17 @@ export default function PatientDashboardWorkspace({
     const form = new FormData(event.currentTarget);
     const condition = String(form.get("feeling") || "");
     const note = String(form.get("condition_note") || "").trim();
+    const painValue = String(form.get("pain_score") || "").trim();
     const recordedAs = String(form.get("recorded_as") || "patient");
     try {
       const { data, error } = await supabase.from("condition_logs").insert({
         patient_id: patient.id,
         logged_by: profile.id,
         feeling: condition,
+        pain_score: painValue === "" ? null : Number(painValue),
         notes: note,
         recorded_as: recordedAs,
-      }).select("id, feeling, notes, recorded_as, created_at").single();
+      }).select("id, feeling, pain_score, notes, recorded_as, created_at").single();
       if (error) throw error;
       setConditionLogs((current) => [data, ...current]);
       setSelectedPlan(null);
@@ -315,11 +321,11 @@ export default function PatientDashboardWorkspace({
   }
 
   const dashboardPane = <section id="dashboard" className="section" aria-labelledby="today-heading">
-    <div className="card-grid patient-stats">
-      <div className="stat-card"><span className="stat-value">{todayPlans.length}</span><span className="stat-label">Today&apos;s exercises</span></div>
-      <div className="stat-card stat-card--success"><span className="stat-value">{todayCompleted}</span><span className="stat-label">Completed</span></div>
-      <div className="stat-card stat-card--warning"><span className="stat-value">{todayRemaining}</span><span className="stat-label">Remaining</span></div>
-      <div className="stat-card stat-card--blue"><span className="stat-value">{weeklyRate}%</span><span className="stat-label">Weekly progress</span></div>
+    <div className="workspace-stats patient-stats">
+      <DashboardStatCard value={todayPlans.length} label="Today’s exercises" tone="blue" icon="exercises" />
+      <DashboardStatCard value={todayCompleted} label="Completed" tone="teal" icon="completed" />
+      <DashboardStatCard value={todayRemaining} label="Remaining" tone="coral" icon="remaining" />
+      <DashboardStatCard value={`${weeklyRate}%`} label="Weekly progress" tone="blue" icon="progress" />
     </div>
     <div className="section-header"><div><h2 id="today-heading">Today&apos;s rehabilitation</h2><p>{now ? now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "Your scheduled exercises and reminders."}</p></div></div>
     {loadError && <p className="workspace-feedback workspace-feedback--error" role="alert">Could not load your care data: {loadError}</p>}
@@ -331,17 +337,23 @@ export default function PatientDashboardWorkspace({
     {!patient ? linkNotice() : plans.length ? <div className="card-grid">{plans.map(planCard)}</div> : <EmptyState>No exercises assigned yet. Your healthcare worker will add exercises to your plan.</EmptyState>}
   </section>;
 
+  const calendarPane = <section id="calendar" className="section" aria-labelledby="calendar-heading">
+    <div className="section-header"><div><h2 id="calendar-heading">Activity calendar</h2><p>Review scheduled, completed, and missed exercises by date.</p></div></div>
+    {!patient ? linkNotice() : <RehabilitationCalendar plans={plans} records={records} />}
+  </section>;
+
   const progressPane = <section id="progress" className="section" aria-labelledby="progress-heading">
     <div className="section-header"><div><h2 id="progress-heading">Your progress</h2><p>Activity recorded during the current week.</p></div></div>
     {!patient ? linkNotice() : <>
-      <div className="card-grid patient-stats">
-        <div className="stat-card"><span className="stat-value">{currentWeekRecords.length}</span><span className="stat-label">Recorded activities</span></div>
-        <div className="stat-card stat-card--success"><span className="stat-value">{completedThisWeek}</span><span className="stat-label">Completed</span></div>
-        <div className="stat-card stat-card--warning"><span className="stat-value">{missedThisWeek}</span><span className="stat-label">Missed</span></div>
-        <div className="stat-card stat-card--blue"><span className="stat-value">{weeklyRate}%</span><span className="stat-label">Completion rate</span></div>
+      <div className="workspace-stats patient-stats">
+        <DashboardStatCard value={currentWeekRecords.length} label="Recorded activities" tone="blue" icon="exercises" />
+        <DashboardStatCard value={completedThisWeek} label="Completed" tone="teal" icon="completed" />
+        <DashboardStatCard value={missedThisWeek} label="Missed" tone="coral" icon="remaining" />
+        <DashboardStatCard value={`${weeklyRate}%`} label="Completion rate" tone="blue" icon="progress" />
       </div>
       <div className="card section"><h3>This week</h3><WeeklyChart records={records} now={now} /><p className="chart-caption"><span className="patient-legend patient-legend--done" /> Completed <span className="patient-legend patient-legend--missed" /> Missed</p></div>
       <div className="card section"><h3>Recent activity</h3><ActivityList records={records} plans={plans} now={now} /></div>
+      <RehabilitationExport role="patient" patient={patient} plans={plans} records={records} conditionLogs={conditionLogs} />
     </>}
   </section>;
 
@@ -349,7 +361,7 @@ export default function PatientDashboardWorkspace({
     <div className="section-header"><div><h2 id="condition-heading">Condition history</h2><p>Check-ins recorded after rehabilitation sessions.</p></div></div>
     {!patient ? linkNotice() : conditionLogs.length ? <div className="card"><ul className="history-list">{conditionLogs.map((log) => {
       const feeling = CONDITIONS.find((option) => option.value === log.feeling);
-      return <li className="history-item" key={log.id}><span className="emoji" aria-hidden="true">{feeling?.icon || "♡"}</span><div><strong>{feeling?.label || log.feeling}</strong><div className="meta">{formatDate(log.created_at, now)}{log.recorded_as ? ` · Recorded by ${log.recorded_as}` : ""}</div>{log.notes && <p className="patient-history-note">{log.notes}</p>}</div></li>;
+      return <li className="history-item" key={log.id}><span className="emoji" aria-hidden="true">{feeling?.icon || "♡"}</span><div><strong>{feeling?.label || log.feeling}</strong><div className="meta">{formatDate(log.created_at, now)}{log.recorded_as ? ` · Recorded by ${log.recorded_as}` : ""}{log.pain_score != null ? ` · Pain/discomfort ${log.pain_score}/10` : ""}</div>{log.notes && <p className="patient-history-note">{log.notes}</p>}</div></li>;
     })}</ul></div> : <EmptyState>No condition check-ins yet. After recording an exercise, you can tell your care team how you felt.</EmptyState>}
   </section>;
 
@@ -367,7 +379,7 @@ export default function PatientDashboardWorkspace({
     {patient ? <div className="card profile-preview"><div className="avatar avatar--large">{patient.full_name.charAt(0).toUpperCase()}</div><div><h3>{patient.full_name}</h3><p>Patient code: {patient.patient_code}</p><p>{patient.age == null ? "Age not provided" : `${patient.age} years old`}{patient.caregiver_name ? ` · Caregiver: ${patient.caregiver_name}` : ""}</p><p>Account: {displayName}</p></div></div> : <div className="stack"><EmptyState>Your account is not linked to a patient record yet.</EmptyState>{linkForm}</div>}
   </section>;
 
-  const panes = { dashboard: dashboardPane, exercises: allExercisesPane, progress: progressPane, condition: conditionPane, notifications: notificationsPane, profile: profilePane };
+  const panes = { dashboard: dashboardPane, calendar: calendarPane, exercises: allExercisesPane, progress: progressPane, condition: conditionPane, notifications: notificationsPane, profile: profilePane };
   const currentRecord = selectedPlan ? getPlanRecord(selectedPlan, records, now) : null;
   const selectedExercise = selectedPlan ? getExercise(selectedPlan) : null;
 
@@ -392,6 +404,7 @@ export default function PatientDashboardWorkspace({
         {modalStep === "condition" ? <form className="stack" onSubmit={saveCondition}>
           <p>Share how the session felt so your healthcare worker can follow your recovery.</p>
           <fieldset className="patient-condition-options"><legend>Choose how you feel</legend>{CONDITIONS.map((condition, index) => <label className="choice-card" key={condition.value}><input type="radio" name="feeling" value={condition.value} defaultChecked={index === 0} required /><span aria-hidden="true">{condition.icon}</span>{condition.label}</label>)}</fieldset>
+          <div className="form-field"><label htmlFor="condition-pain-score">Pain or discomfort (optional, 0–10)</label><input id="condition-pain-score" name="pain_score" type="number" min="0" max="10" /></div>
           <div className="form-field"><label htmlFor="condition-note">Note (optional)</label><textarea id="condition-note" name="condition_note" rows="3" placeholder="Anything worth mentioning to your healthcare worker?" /></div>
           <div className="form-field"><label htmlFor="condition-recorded-as">Recorded by</label><select id="condition-recorded-as" name="recorded_as" defaultValue="patient"><option value="patient">Patient</option><option value="caregiver">Caregiver</option></select></div>
           <button className="btn btn--primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save check-in"}</button>
@@ -413,6 +426,7 @@ export default function PatientDashboardWorkspace({
           {currentRecord && <form className="stack patient-condition-followup" onSubmit={saveCondition}>
             <h3>How did you feel today?</h3>
             <fieldset className="patient-condition-options"><legend>Choose how you feel</legend>{CONDITIONS.map((condition, index) => <label className="choice-card" key={condition.value}><input type="radio" name="feeling" value={condition.value} defaultChecked={index === 0} required /><span aria-hidden="true">{condition.icon}</span>{condition.label}</label>)}</fieldset>
+            <div className="form-field"><label htmlFor="condition-pain-score-existing">Pain or discomfort (optional, 0–10)</label><input id="condition-pain-score-existing" name="pain_score" type="number" min="0" max="10" /></div>
             <div className="form-field"><label htmlFor="condition-note-existing">Note (optional)</label><textarea id="condition-note-existing" name="condition_note" rows="2" /></div>
             <div className="form-field"><label htmlFor="condition-recorded-as-existing">Recorded by</label><select id="condition-recorded-as-existing" name="recorded_as" defaultValue="patient"><option value="patient">Patient</option><option value="caregiver">Caregiver</option></select></div>
             <button className="btn btn--primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save check-in"}</button>

@@ -137,6 +137,48 @@
 .patient-notification-body p { margin: 0.15rem 0; }
 .patient-toast { position: fixed; right: var(--space-3); bottom: var(--space-3); z-index: 190; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); width: min(520px, calc(100vw - 2rem)); box-shadow: var(--shadow-elevated); }
 .patient-toast button { border: 0; background: transparent; color: inherit; font-size: 1.25rem; cursor: pointer; }
+.rehabilitation-calendar { padding: var(--space-4); }
+.calendar-toolbar, .calendar-controls { display: flex; align-items: center; justify-content: space-between; gap: 0.55rem; }
+.calendar-toolbar { margin-bottom: var(--space-3); }
+.calendar-toolbar h3, .calendar-toolbar p { margin: 0; }
+.calendar-toolbar p { color: var(--color-text-muted); font-size: 0.88rem; }
+.calendar-controls { flex-wrap: wrap; justify-content: flex-end; }
+.calendar-patient-filter { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.calendar-patient-filter select { max-width: 220px; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--color-border); border-left: 1px solid var(--color-border); }
+.calendar-weekday { padding: 0.55rem 0.3rem; color: var(--color-text-muted); font-size: 0.78rem; font-weight: 700; text-align: center; }
+.calendar-day { min-width: 0; min-height: 88px; padding: 0.35rem; border: 0; border-top: 1px solid var(--color-border); border-right: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); text-align: left; cursor: pointer; }
+.calendar-day.is-outside { color: var(--color-text-muted); background: #f7f9fb; }
+.calendar-day.is-today .calendar-day-number { color: var(--color-primary-dark); font-weight: 800; }
+.calendar-day.is-selected { box-shadow: inset 0 0 0 2px var(--color-primary); }
+.calendar-event { display: block; overflow: hidden; margin-top: 0.2rem; padding: 0.12rem 0.25rem; border-radius: 4px; font-size: 0.67rem; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; background: #e7eef5; }
+.calendar-event--completed { background: #dff3e9; color: #176746; }
+.calendar-event--missed { background: #fff0dc; color: #8a4a13; }
+.calendar-more { display: block; margin-top: 0.1rem; font-size: 0.68rem; color: var(--color-text-muted); }
+.calendar-legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.8rem; color: var(--color-text-muted); font-size: 0.82rem; }
+.calendar-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.calendar-dot { display: inline-block; flex: 0 0 0.65rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #96a6b5; }
+.calendar-dot--completed { background: var(--color-success); }
+.calendar-dot--missed { background: var(--color-warning); }
+.calendar-agenda { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.calendar-agenda h4 { margin: 0 0 0.5rem; }
+.calendar-agenda ul, .shared-publish-list ul { margin: 0; padding: 0; list-style: none; }
+.calendar-agenda li, .shared-publish-list li { display: flex; align-items: center; gap: 0.65rem; padding: 0.6rem 0; border-top: 1px solid var(--color-border); }
+.calendar-agenda li > div { flex: 1; }
+.calendar-agenda li p { margin: 0.1rem 0 0; color: var(--color-text-muted); font-size: 0.85rem; text-transform: capitalize; }
+.shared-library { margin-top: var(--space-5); }
+.shared-publish-list { margin-bottom: var(--space-3); }
+.shared-publish-list li span { flex: 1; }
+.shared-exercise-card h3 { margin-bottom: 0.4rem; }
+.library-tabs { display: flex; gap: 0.35rem; margin: var(--space-3) 0; padding: 0.25rem; width: fit-content; max-width: 100%; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); }
+.library-tabs button { padding: 0.55rem 1rem; border: 0; border-radius: 999px; background: transparent; color: var(--color-text-muted); font: inherit; font-weight: 650; cursor: pointer; }
+.library-tabs button[aria-selected="true"] { background: var(--color-primary-dark); color: #fff; }
+.exercise-shared-badge { display: inline-block; margin-left: 0.45rem; padding: 0.2rem 0.5rem; border-radius: 999px; background: var(--color-success-tint); color: #176746; font: 700 0.68rem/1.2 var(--font-body); vertical-align: middle; }
+.export-card { display: grid; gap: var(--space-3); }
+.export-card h3, .export-card p { margin-top: 0; }
+.export-patient-select { max-width: 420px; }
+.export-summary { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.export-summary span { padding: 0.35rem 0.6rem; border-radius: 999px; background: var(--color-primary-tint); color: var(--color-primary-dark); font-size: 0.82rem; font-weight: 600; }
 .health-assistant { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 205; }
 .health-assistant-launcher { display: inline-flex; min-height: 3.5rem; align-items: center; justify-content: center; gap: 0.55rem; padding: 0.7rem 1rem; border: 0; border-radius: 999px; background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark)); color: #fff; box-shadow: var(--shadow-elevated); font: inherit; font-weight: 700; cursor: pointer; transition: transform 160ms ease, box-shadow 160ms ease; }
 .health-assistant-launcher:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(10 74 122 / 25%); }
@@ -177,4 +219,10 @@
   .workspace-form-grid__full, .workspace-days { grid-column: auto; }
   .health-assistant { right: 0.75rem; bottom: 5rem; }
   .health-assistant-panel { max-height: min(620px, calc(100vh - 6rem)); }
+  .rehabilitation-calendar { padding: 0.75rem; }
+  .calendar-toolbar { align-items: flex-start; flex-direction: column; }
+  .calendar-controls { justify-content: flex-start; }
+  .calendar-day { min-height: 58px; padding: 0.2rem; }
+  .calendar-event { font-size: 0.55rem; }
+  .calendar-weekday { font-size: 0.68rem; }
 }

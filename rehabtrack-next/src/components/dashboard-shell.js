@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import SignOutButton from "@/components/sign-out-button";
+
+const DashboardNavigationContext = createContext(() => {});
+
+export function DashboardNavigationButton({ to, className = "btn btn--primary btn--sm", children }) {
+  const navigate = useContext(DashboardNavigationContext);
+  return <button type="button" className={className} onClick={() => navigate(to)}>{children}</button>;
+}
 
 function Brand() {
   return <Link className="brand dashboard-brand" href="/"><span className="brand-mark" aria-hidden="true">R</span><span className="brand-name">RehabTrack</span></Link>;
@@ -28,7 +35,6 @@ function NavIcon({ id }) {
 export default function DashboardShell({
   authenticated,
   displayName,
-  eyebrow,
   intro,
   summary,
   roleLabel,
@@ -47,7 +53,11 @@ export default function DashboardShell({
   }
 
   function renderNavigationItems(mobile = false) {
-    return navItems.slice(0, mobile ? 5 : navItems.length).map((item) => (
+    const mobileIds = roleLabel === "Patient / Caregiver"
+      ? ["dashboard", "calendar", "exercises", "progress", "notifications"]
+      : ["overview", "calendar", "patients", "exercises", "plans", "notifications", "export"];
+    const visibleItems = mobile ? navItems.filter((item) => mobileIds.includes(item.id)) : navItems;
+    return visibleItems.map((item) => (
       <li key={item.id}>
         <button
           type="button"
@@ -61,7 +71,7 @@ export default function DashboardShell({
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell dashboard-app-shell${roleLabel === "Patient / Caregiver" ? " dashboard-app-shell--patient" : " dashboard-app-shell--therapist"}`}>
       <aside className="sidebar">
         <Brand />
         <p className="role-label">{roleLabel}</p>
@@ -76,13 +86,15 @@ export default function DashboardShell({
       <main className="main-content">
         <div className="container dashboard-container">
           <header className="topbar">
-            <div><p className="topbar-eyebrow">{eyebrow}</p><h1 className="dashboard-heading">{intro}, {displayName}</h1><p className="today-date">{summary}</p></div>
+            <div><h1 className="dashboard-heading">{intro}, {displayName}</h1><p className="today-date">{summary}</p></div>
             <div className="topbar-actions">{onPaneChange && <button type="button" className="icon-btn" aria-label={`Notifications${notificationCount ? `, ${notificationCount} unread` : ""}`} onClick={() => selectPane("notifications")}><NavIcon id="notifications" />{notificationCount > 0 && <span className="badge">{notificationCount}</span>}</button>}<div className="profile-chip"><span className="avatar">{initial}</span><span>{displayName}</span></div></div>
           </header>
-          <div className="dashboard-pane" key={activeId} role="region" aria-label={navItems.find((item) => item.id === activeId)?.label}>
-            {activePane}
-          </div>
-          <p className="disclaimer disclaimer-footer">RehabTrack is a rehabilitation monitoring and record-keeping tool. It does not provide medical diagnosis or replace professional medical advice.</p>
+          <DashboardNavigationContext.Provider value={selectPane}>
+            <div className="dashboard-pane" key={activeId} role="region" aria-label={navItems.find((item) => item.id === activeId)?.label}>
+              {activePane}
+            </div>
+          </DashboardNavigationContext.Provider>
+          <p className="disclaimer disclaimer-footer dashboard-disclaimer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.5" /></svg><span>RehabTrack is a rehabilitation monitoring and record-keeping tool. It does not provide medical diagnosis or replace professional medical advice.</span></p>
         </div>
       </main>
       <nav className="bottom-nav" aria-label={`${roleLabel} navigation`}>

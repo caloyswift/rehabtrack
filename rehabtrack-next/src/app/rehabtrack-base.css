@@ -4,6 +4,14 @@
    users who may have limited mobility, vision, or dexterity.
    ============================================================ */
 
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+}
+
 :root {
   /* Color */
   --color-bg: #F4F9FF;
@@ -11,10 +19,10 @@
   --color-border: #B9D6EE;
   --color-text: #112B46;
   --color-text-muted: #55708C;
-  --color-primary: #3DA7E8;      /* bright, calming light blue */
-  --color-primary-dark: #0A4A7A; /* dark blue for emphasis and actions */
-  --color-primary-tint: #E3F4FF;
-  --color-secondary: #176FA9;
+  --color-primary: #1470B8;
+  --color-primary-dark: #0B2E4F;
+  --color-primary-tint: #EAF4FD;
+  --color-secondary: #0F5A93;
   --color-secondary-tint: #D9EEFC;
   --color-success: #16845B;
   --color-success-tint: #DCF6EA;
@@ -22,10 +30,16 @@
   --color-warning-tint: #FFF0DF;
   --color-due: #936216;
   --color-due-tint: #FFF5D9;
+  --color-teal: #14B8A6;
+  --color-teal-dark: #0B7A6D;
+  --color-teal-tint: #DDF6F2;
+  --color-coral: #FF7A59;
+  --color-coral-dark: #B2411F;
+  --color-coral-tint: #FFE9E1;
 
   /* Type */
-  --font-display: "Lexend", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   --step-0: 1rem;
   --step-1: 1.125rem;
   --step-2: 1.375rem;
@@ -152,13 +166,13 @@ textarea:focus-visible,
 .btn:active { transform: translateY(1px); }
 
 .btn--primary {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  background: linear-gradient(135deg, #F2653F 0%, var(--color-coral-dark) 100%);
   color: #fff;
-  box-shadow: 0 4px 14px rgba(10, 74, 122, 0.28);
+  box-shadow: 0 6px 16px rgba(178, 65, 31, 0.28);
 }
 .btn--primary:hover {
-  background: linear-gradient(135deg, #2E96D6 0%, #073A61 100%);
-  box-shadow: 0 6px 18px rgba(10, 74, 122, 0.34);
+  background: linear-gradient(135deg, #D95532 0%, #963817 100%);
+  box-shadow: 0 8px 20px rgba(178, 65, 31, 0.34);
 }
 
 .btn--secondary {
@@ -395,9 +409,9 @@ textarea { min-height: 96px; resize: vertical; }
    ------------------------------------------------------------ */
 
 .disclaimer {
-  background: linear-gradient(135deg, var(--color-secondary-tint) 0%, var(--color-primary-tint) 100%);
-  border: 1px solid var(--color-secondary);
-  color: var(--color-text);
+  background: #FFF6E3;
+  border: 1px solid #F5DDA0;
+  color: #5C4510;
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);
   font-size: 0.88rem;
