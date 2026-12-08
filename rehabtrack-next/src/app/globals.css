@@ -179,6 +179,8 @@
 .export-patient-select { max-width: 420px; }
 .export-summary { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .export-summary span { padding: 0.35rem 0.6rem; border-radius: 999px; background: var(--color-primary-tint); color: var(--color-primary-dark); font-size: 0.82rem; font-weight: 600; }
+.export-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.export-help { margin: -0.45rem 0 0; color: var(--color-text-muted); font-size: 0.82rem; }
 .health-assistant { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 205; }
 .health-assistant-launcher { display: inline-flex; min-height: 3.5rem; align-items: center; justify-content: center; gap: 0.55rem; padding: 0.7rem 1rem; border: 0; border-radius: 999px; background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark)); color: #fff; box-shadow: var(--shadow-elevated); font: inherit; font-weight: 700; cursor: pointer; transition: transform 160ms ease, box-shadow 160ms ease; }
 .health-assistant-launcher:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(10 74 122 / 25%); }
@@ -225,4 +227,6 @@
   .calendar-day { min-height: 58px; padding: 0.2rem; }
   .calendar-event { font-size: 0.55rem; }
   .calendar-weekday { font-size: 0.68rem; }
+  .export-actions { display: grid; grid-template-columns: 1fr; }
+  .export-actions .btn { width: 100%; }
 }
