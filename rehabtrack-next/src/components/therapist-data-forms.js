@@ -111,12 +111,12 @@ export function PatientManager({ therapistId, initialPatients }) {
   );
 }
 
-export function ExerciseManager({ therapistId, initialExercises }) {
+export function ExerciseManager({ therapistId, initialExercises, initialSharedExercises = [] }) {
   const router = useRouter();
   const [exercises, setExercises] = useState(initialExercises);
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [activeLibraryTab, setActiveLibraryTab] = useState("mine");
-  const [sharedExercises, setSharedExercises] = useState([]);
+  const [sharedExercises, setSharedExercises] = useState(initialSharedExercises);
   const [editingExercise, setEditingExercise] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -221,7 +221,7 @@ export function ExerciseManager({ therapistId, initialExercises }) {
         <div className="card-grid exercise-library-grid">{exercises.map((exercise) => (
           <article className="exercise-library-card" key={exercise.id}>
             <div className="exercise-library-card__heading">
-              <h3>{exercise.name}{sharedExercises.some((shared) => shared.published_by === therapistId && shared.name === exercise.name && shared.instructions === exercise.instructions && shared.target_repetitions === exercise.target_repetitions && shared.target_duration === exercise.target_duration) && <span className="exercise-shared-badge">Shared</span>}</h3>
+              <h3>{exercise.name}{sharedExercises.some((shared) => shared.source_exercise_id === exercise.id && !shared.deleted_at) && <span className="exercise-shared-badge">Published</span>}</h3>
               <button className="btn btn--ghost btn--sm exercise-library-toggle" type="button" onClick={() => { setSelectedExercise(exercise); setEditingExercise(false); setError(""); }}>
                 Show more
               </button>
@@ -255,6 +255,7 @@ export function ExerciseManager({ therapistId, initialExercises }) {
                 <div><span className="exercise-library-detail__label">Target duration</span><strong>{selectedExercise.target_duration} min</strong></div>
               </div>
               {selectedExercise.active !== undefined && <span className={`exercise-library-status${selectedExercise.active ? " is-active" : ""}`}>{selectedExercise.active ? "Active" : "Inactive"}</span>}
+              {sharedExercises.some((shared) => shared.source_exercise_id === selectedExercise.id && !shared.deleted_at) && <span className="exercise-shared-badge exercise-shared-badge--detail">Published to shared library</span>}
               <button className="btn btn--primary btn--sm" type="button" onClick={() => setEditingExercise(true)}>Customize my copy</button>
             </div>}
           </section>
@@ -275,14 +276,15 @@ function SharedExerciseLibrary({ therapistId, ownExercises, onCopied, onSharedCh
   const loadLibrary = useCallback(async () => {
     setError("");
     const { data, error: queryError } = await createClient().from("shared_exercises")
-      .select("id, published_by, name, description, instructions, target_repetitions, target_duration, image_url, video_url, created_at")
+      .select("id, published_by, source_exercise_id, deleted_at, name, description, instructions, target_repetitions, target_duration, image_url, video_url, created_at")
+      .is("deleted_at", null)
       .order("created_at", { ascending: false });
     if (queryError) setError(describeRequestError(queryError, "The shared library could not be loaded. Apply the shared library migration."));
     else {
       setShared(data || []);
-      onSharedChange(data || []);
+      onSharedChange((data || []).filter((exercise) => exercise.published_by === therapistId));
     }
-  }, [onSharedChange]);
+  }, [onSharedChange, therapistId]);
 
   useEffect(() => {
     const timer = window.setTimeout(loadLibrary, 0);
@@ -295,6 +297,7 @@ function SharedExerciseLibrary({ therapistId, ownExercises, onCopied, onSharedCh
     setMessage("");
     const { error: publishError } = await createClient().from("shared_exercises").insert({
       published_by: therapistId,
+      source_exercise_id: exercise.id,
       name: exercise.name,
       description: exercise.description || "",
       instructions: exercise.instructions,
@@ -305,6 +308,19 @@ function SharedExerciseLibrary({ therapistId, ownExercises, onCopied, onSharedCh
     });
     if (publishError) setError(describeRequestError(publishError, "This exercise could not be published."));
     else { setMessage(`${exercise.name} is now available in the shared library.`); await loadLibrary(); }
+    setBusyId("");
+  }
+
+  async function unpublish(exercise) {
+    setBusyId(exercise.id);
+    setError("");
+    setMessage("");
+    const { error: unpublishError } = await createClient().from("shared_exercises")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", exercise.id)
+      .eq("published_by", therapistId);
+    if (unpublishError) setError(describeRequestError(unpublishError, "This exercise could not be unpublished."));
+    else { setMessage(`${exercise.name} was unpublished. Its shared record was kept.`); await loadLibrary(); }
     setBusyId("");
   }
 
@@ -330,8 +346,14 @@ function SharedExerciseLibrary({ therapistId, ownExercises, onCopied, onSharedCh
   return <section className="shared-library section" aria-labelledby="shared-library-heading">
     <div className="section-header"><div><h2 id="shared-library-heading">Shared exercise library</h2><p>Publish an exercise for other healthcare workers or add a separate copy to your own list.</p></div><button className="btn btn--ghost btn--sm" type="button" onClick={loadLibrary}>Refresh library</button></div>
     <Feedback error={error} message={message} />
-    {ownExercises.length > 0 && <div className="card shared-publish-list"><h3>Publish one of your exercises</h3><ul>{ownExercises.map((exercise) => <li key={exercise.id}><span>{exercise.name}</span><button type="button" className="btn btn--secondary btn--sm" onClick={() => publish(exercise)} disabled={!therapistId || busyId === exercise.id}>{busyId === exercise.id ? "Publishing…" : "Publish"}</button></li>)}</ul></div>}
-    {!shared.length ? <EmptyState>No shared exercises are available yet. Refresh to check the library.</EmptyState> : <div className="card-grid exercise-library-grid">{shared.map((exercise) => <article className="exercise-library-card shared-exercise-card" key={exercise.id}><h3>{exercise.name}</h3><p>{exercise.description || "Shared exercise"}</p><p>{exercise.target_repetitions} repetitions · {exercise.target_duration} minutes</p><p className="form-hint">{exercise.instructions}</p><button type="button" className="btn btn--primary btn--sm" onClick={() => copyExercise(exercise)} disabled={!therapistId || busyId === exercise.id}>{busyId === exercise.id ? "Adding…" : "Add a customizable copy"}</button></article>)}</div>}
+    {ownExercises.length > 0 && <div className="card shared-publish-list"><h3>Publish one of your exercises</h3><ul>{ownExercises.map((exercise) => {
+      const isPublished = shared.some((item) => item.source_exercise_id === exercise.id && item.published_by === therapistId);
+      return <li key={exercise.id}><span>{exercise.name}</span>{isPublished ? <span className="exercise-shared-badge">Published</span> : <button type="button" className="btn btn--secondary btn--sm" onClick={() => publish(exercise)} disabled={!therapistId || busyId === exercise.id}>{busyId === exercise.id ? "Publishing…" : "Publish"}</button>}</li>;
+    })}</ul></div>}
+    {!shared.length ? <EmptyState>No shared exercises are available yet. Refresh to check the library.</EmptyState> : <div className="card-grid exercise-library-grid">{shared.map((exercise) => {
+      const isOwnPublication = exercise.published_by === therapistId;
+      return <article className="exercise-library-card shared-exercise-card" key={exercise.id}><div className="shared-exercise-card__heading"><h3>{exercise.name}</h3>{isOwnPublication && <span className="exercise-shared-badge">Published</span>}</div><p>{exercise.description || "Shared exercise"}</p><p>{exercise.target_repetitions} repetitions · {exercise.target_duration} minutes</p><p className="form-hint">{exercise.instructions}</p>{isOwnPublication ? <button type="button" className="btn btn--ghost btn--sm" onClick={() => unpublish(exercise)} disabled={busyId === exercise.id}>{busyId === exercise.id ? "Unpublishing…" : "Unpublish"}</button> : <button type="button" className="btn btn--primary btn--sm" onClick={() => copyExercise(exercise)} disabled={!therapistId || busyId === exercise.id}>{busyId === exercise.id ? "Adding…" : "Add a customizable copy"}</button>}</article>;
+    })}</div>}
   </section>;
 }
 

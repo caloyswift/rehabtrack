@@ -17,6 +17,12 @@ const CONDITIONS = [
   { value: "unwell", label: "Unwell", icon: "🤒" },
 ];
 const DIFFICULTIES = ["easy", "moderate", "difficult"];
+const NOTIFICATION_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "missed", label: "Missed activity" },
+  { id: "plans", label: "Plan updates" },
+  { id: "reminders", label: "Reminders" },
+];
 const navItems = [
   { id: "dashboard", icon: "⌂", label: "Dashboard" },
   { id: "calendar", icon: "▦", label: "Calendar" },
@@ -49,6 +55,23 @@ function formatTime(value) {
   const hour = Number(hourText);
   const suffix = hour >= 12 ? "PM" : "AM";
   return `${hour % 12 || 12}:${minuteText} ${suffix}`;
+}
+
+function notificationCategory(type) {
+  if (type === "missed") return "missed";
+  if (type === "new_plan" || String(type || "").includes("plan")) return "plans";
+  if (type === "reminder") return "reminders";
+  return "other";
+}
+
+function notificationDateLabel(value, now) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+  const today = now || new Date();
+  const sameDay = localDateKey(date) === localDateKey(today);
+  return sameDay
+    ? `Today · ${date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
+    : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function getPlanRecord(plan, records, now) {
@@ -137,6 +160,8 @@ export default function PatientDashboardWorkspace({
   const [records, setRecords] = useState(initialRecords);
   const [conditionLogs, setConditionLogs] = useState(initialConditionLogs);
   const [notifications, setNotifications] = useState(initialNotifications);
+  const [notificationFilter, setNotificationFilter] = useState("all");
+  const [copiedPatientCode, setCopiedPatientCode] = useState(false);
   const [now, setNow] = useState(null);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [modalStep, setModalStep] = useState("exercise");
@@ -145,6 +170,17 @@ export default function PatientDashboardWorkspace({
   const displayName = profile?.full_name || "Patient";
   const supabase = useMemo(() => profile ? createClient() : null, [profile]);
   const unreadCount = notifications.filter((notification) => !notification.read_at).length;
+  const groupedNotifications = useMemo(() => {
+    const todayKey = localDateKey(now || new Date());
+    const visible = notifications
+      .filter((notification) => notificationFilter === "all" || notificationCategory(notification.type) === notificationFilter)
+      .slice()
+      .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    return {
+      today: visible.filter((notification) => notification.created_at && localDateKey(new Date(notification.created_at)) === todayKey),
+      earlier: visible.filter((notification) => !notification.created_at || localDateKey(new Date(notification.created_at)) !== todayKey),
+    };
+  }, [notificationFilter, notifications, now]);
 
   useEffect(() => {
     setNow(new Date());
@@ -301,6 +337,17 @@ export default function PatientDashboardWorkspace({
     setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, read_at: readAt } : item));
   }
 
+  async function copyPatientCode() {
+    if (!patient?.patient_code) return;
+    try {
+      await navigator.clipboard.writeText(patient.patient_code);
+      setCopiedPatientCode(true);
+      window.setTimeout(() => setCopiedPatientCode(false), 1800);
+    } catch {
+      setFeedback("Patient code could not be copied. Select and copy it manually.");
+    }
+  }
+
   function planCard(plan) {
     const exercise = getExercise(plan);
     const status = getPlanStatus(plan, records, now);
@@ -365,18 +412,45 @@ export default function PatientDashboardWorkspace({
     })}</ul></div> : <EmptyState>No condition check-ins yet. After recording an exercise, you can tell your care team how you felt.</EmptyState>}
   </section>;
 
-  const notificationsPane = <section id="notifications" className="section" aria-labelledby="notifications-heading">
+  function notificationCard(notification) {
+    const category = notificationCategory(notification.type);
+    const typeLabel = category === "missed" ? "Missed" : category === "plans" ? "Plan update" : category === "reminders" ? "Reminder" : "Update";
+    return <li className={`patient-notification${category === "missed" ? " patient-notification--missed" : ""}${notification.read_at ? "" : " is-unread"}`} key={notification.id || `${notification.type}-${notification.message}`}>
+      <span className={`patient-notification__icon patient-notification__icon--${category}`} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{category === "missed" ? <><circle cx="12" cy="12" r="9" /><path d="M12 7v6m0 4h.01" /></> : category === "plans" ? <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5" /></> : <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>}</svg></span>
+      <div className="patient-notification__body">
+        <div className="patient-notification__title"><strong>{notification.title}</strong><span className={`patient-notification__tag patient-notification__tag--${category}`}>{typeLabel}</span></div>
+        <p>{notification.message}</p>
+      </div>
+      <time className="patient-notification__time" dateTime={notification.created_at || undefined}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>{notificationDateLabel(notification.created_at, now)}</time>
+      {!notification.read_at && notification.id && <button type="button" className="patient-notification__read" onClick={() => markNotificationRead(notification)}>Mark read</button>}
+    </li>;
+  }
+
+  const notificationsPane = <section id="notifications" className="section patient-notifications-section" aria-labelledby="notifications-heading">
     <div className="section-header"><div><h2 id="notifications-heading">Notifications</h2><p>Plan updates, scheduled reminders, and missed activity notices.</p></div></div>
-    {!patient ? linkNotice() : notifications.length ? <div className="card patient-notifications"><ul className="notification-list">{notifications.map((notification) => <li className={`notification-item ${notification.read_at ? "" : "unread"}`} key={notification.id || `${notification.type}-${notification.message}`}>
-      <span className="n-icon" aria-hidden="true">{notification.type === "missed" ? "!" : notification.type === "new_plan" ? "▤" : "◉"}</span>
-      <div className="patient-notification-body"><strong>{notification.title}</strong><p>{notification.message}</p><span className="n-time">{formatDate(notification.created_at, now)}</span></div>
-      {!notification.read_at && notification.id && <button type="button" className="btn btn--ghost btn--sm" onClick={() => markNotificationRead(notification)}>Mark read</button>}
-    </li>)}</ul></div> : <EmptyState>No notifications yet. Reminders appear when an exercise is due or missed.</EmptyState>}
+    {!patient ? linkNotice() : <>
+      <div className="notification-filters" role="group" aria-label="Filter notifications">{NOTIFICATION_FILTERS.map((filter) => <button key={filter.id} type="button" aria-pressed={notificationFilter === filter.id} onClick={() => setNotificationFilter(filter.id)}>{filter.label}</button>)}</div>
+      {!notifications.length ? <EmptyState>No notifications yet. Reminders appear when an exercise is due or missed.</EmptyState> : <div className="notification-groups">
+        {groupedNotifications.today.length > 0 && <section aria-labelledby="notifications-today"><h3 id="notifications-today" className="notification-group-title">Today</h3><ul className="patient-notification-list">{groupedNotifications.today.map(notificationCard)}</ul></section>}
+        {groupedNotifications.earlier.length > 0 && <section aria-labelledby="notifications-earlier"><h3 id="notifications-earlier" className="notification-group-title">Earlier</h3><ul className="patient-notification-list">{groupedNotifications.earlier.map(notificationCard)}</ul></section>}
+        {!groupedNotifications.today.length && !groupedNotifications.earlier.length && <EmptyState>No notifications match this filter.</EmptyState>}
+      </div>}
+    </>}
   </section>;
 
   const profilePane = <section id="profile" className="section" aria-labelledby="profile-heading">
     <div className="section-header"><div><h2 id="profile-heading">Profile</h2><p>Account and care team details.</p></div></div>
-    {patient ? <div className="card profile-preview"><div className="avatar avatar--large">{patient.full_name.charAt(0).toUpperCase()}</div><div><h3>{patient.full_name}</h3><p>Patient code: {patient.patient_code}</p><p>{patient.age == null ? "Age not provided" : `${patient.age} years old`}{patient.caregiver_name ? ` · Caregiver: ${patient.caregiver_name}` : ""}</p><p>Account: {displayName}</p></div></div> : <div className="stack"><EmptyState>Your account is not linked to a patient record yet.</EmptyState>{linkForm}</div>}
+    {patient ? <article className="card patient-profile-card">
+      <div className="patient-profile-cover" aria-hidden="true"><span /><span /></div>
+      <div className="patient-profile-content">
+        <div className="patient-profile-heading"><span className="patient-profile-avatar" aria-hidden="true">{(patient.full_name || displayName).trim().charAt(0).toUpperCase()}</span><div className="patient-profile-identity"><h3>{patient.full_name || displayName}</h3><div className="patient-code-chip"><code>{patient.patient_code || "Not available"}</code>{patient.patient_code && <button type="button" aria-label="Copy patient code" title={copiedPatientCode ? "Copied" : "Copy patient code"} onClick={copyPatientCode}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg></button>}</div>{copiedPatientCode && <span className="patient-code-feedback" role="status">Patient code copied</span>}</div></div>
+        <div className="patient-profile-tiles">
+          <div className="patient-profile-tile patient-profile-tile--blue"><span className="patient-profile-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 9h8M8 13h5M8 17h3" /></svg></span><div><span>Age</span><strong>{patient.age == null ? "Not provided" : `${patient.age} years old`}</strong></div></div>
+          <div className="patient-profile-tile patient-profile-tile--coral"><span className="patient-profile-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.8 8.6c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8.8 2.6Z" /></svg></span><div><span>Caregiver</span><strong>{patient.caregiver_name || "Not listed"}</strong></div></div>
+          <div className="patient-profile-tile patient-profile-tile--teal"><span className="patient-profile-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="3.5" /><path d="M5 21v-1a7 7 0 0 1 14 0v1" /></svg></span><div><span>Account</span><strong>{displayName}</strong></div></div>
+        </div>
+      </div>
+    </article> : <div className="stack"><EmptyState>Your account is not linked to a patient record yet.</EmptyState>{linkForm}</div>}
   </section>;
 
   const panes = { dashboard: dashboardPane, calendar: calendarPane, exercises: allExercisesPane, progress: progressPane, condition: conditionPane, notifications: notificationsPane, profile: profilePane };
