@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-const APP_URL = "https://rehabtrack-navy.vercel.app";
+function authCallbackUrl(nextPath) {
+  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
+}
 
 function Brand() {
   return <Link className="brand" href="/" aria-label="RehabTrack home"><span className="brand-mark" aria-hidden="true">R</span>RehabTrack</Link>;
@@ -63,7 +65,7 @@ export default function LoginPage() {
 
       if (mode === "forgot") {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${APP_URL}/auth/callback?next=/auth/reset`,
+          redirectTo: authCallbackUrl("/auth/reset"),
         });
         if (resetError) throw resetError;
         setMessage("If an account exists for that email, a password reset link is on its way.");
@@ -81,7 +83,7 @@ export default function LoginPage() {
           password,
           options: {
             data: { full_name: fullName, role, ...(role === "patient" ? { patient_code: patientCode } : {}) },
-            emailRedirectTo: `${APP_URL}/auth/callback?next=/login`,
+            emailRedirectTo: authCallbackUrl("/login"),
           },
         });
         if (signUpError) throw signUpError;
@@ -134,7 +136,7 @@ export default function LoginPage() {
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
         email: signupEmail,
-        options: { emailRedirectTo: `${APP_URL}/auth/callback?next=/login` },
+        options: { emailRedirectTo: authCallbackUrl("/login") },
       });
       if (resendError) throw resendError;
       setMessage("If this account can receive a new confirmation link, it has been sent.");
