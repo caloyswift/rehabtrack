@@ -53,10 +53,7 @@ export default function DashboardShell({
   }
 
   function renderNavigationItems(mobile = false) {
-    const mobileIds = roleLabel === "Patient / Caregiver"
-      ? ["dashboard", "calendar", "exercises", "progress", "notifications"]
-      : ["overview", "calendar", "patients", "exercises", "plans", "notifications", "export"];
-    const visibleItems = mobile ? navItems.filter((item) => mobileIds.includes(item.id)) : navItems;
+    const visibleItems = navItems;
     return visibleItems.map((item) => (
       <li key={item.id}>
         <button
@@ -98,7 +95,7 @@ export default function DashboardShell({
         </div>
       </main>
       <nav className="bottom-nav" aria-label={`${roleLabel} navigation`}>
-        <ul>{renderNavigationItems(true)}</ul>
+        <ul>{renderNavigationItems(true)}<li className="bottom-nav__account">{authenticated ? <SignOutButton /> : <Link className="btn btn--ghost btn--block" href="/login">Sign in</Link>}</li></ul>
       </nav>
     </div>
   );

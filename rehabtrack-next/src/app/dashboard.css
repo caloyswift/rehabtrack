@@ -93,7 +93,9 @@
   border-top: 1px solid var(--color-border);
   z-index: 100;
 }
-.bottom-nav ul { list-style: none; display: flex; margin: 0; padding: 0.3rem; }
+.bottom-nav { overflow-x: auto; }
+.bottom-nav ul { list-style: none; display: flex; width: max-content; min-width: 100%; margin: 0; padding: 0.3rem; }
+.bottom-nav li { display: flex; flex: 1 0 64px; }
 .bottom-nav a,
 .bottom-nav button {
   flex: 1;
@@ -114,6 +116,10 @@
 .bottom-nav button[aria-current="page"] { color: var(--color-primary-dark); font-weight: 700; background: var(--color-primary-tint); border-radius: var(--radius-sm); }
 .bottom-nav a > i { font-size: 1rem; height: 1.15rem; }
 .bottom-nav .nav-icon { width: 20px; height: 20px; }
+.bottom-nav .sign-out-button,
+.bottom-nav__account > a { width: 100%; min-height: 44px; justify-content: center; gap: 0.15rem; padding: 0.4rem 0.2rem; font-size: 0.72rem; }
+.bottom-nav .sign-out-button { flex-direction: column; }
+.bottom-nav .sign-out-icon { width: 20px; height: 20px; flex-basis: 20px; }
 
 @media (max-width: 900px) {
   .sidebar { display: none; }
